@@ -1,0 +1,7 @@
+# Krita forrás- és mentésfájlok
+*.kra
+*.kra~
+.*.kra
+
+# Eredeti gyökér PNG-k (a weboldal a web/ mappát használja)
+/*.png
