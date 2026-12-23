@@ -25,6 +25,7 @@
   const cdHours = document.getElementById("cd-hours");
   const cdMinutes = document.getElementById("cd-minutes");
   const cdSeconds = document.getElementById("cd-seconds");
+  const soundHint = document.getElementById("sound-hint");
   const replayBtn = document.getElementById("replay-btn");
   const resetBtn = document.getElementById("reset-btn");
   const zoomOutBtn = document.getElementById("zoom-out-btn");
@@ -44,6 +45,7 @@
   let introTimers = [];
   let cameraRaf = null;
   let introActive = false;
+  let unlockListenersActive = false;
 
   // Layout & camera state
   let vw = 0;
@@ -505,9 +507,86 @@
     }
   }
 
+  function clearAutoplayFallback() {
+    soundHint.hidden = true;
+    playBtn.classList.remove("needs-interaction");
+    if (unlockListenersActive) {
+      document.removeEventListener("click", handleUnlockGesture, true);
+      document.removeEventListener("touchend", handleUnlockGesture, true);
+      document.removeEventListener("keydown", handleUnlockGesture, true);
+      unlockListenersActive = false;
+    }
+  }
+
+  function handleUnlockGesture(e) {
+    if (e.target && typeof e.target.closest === "function" && e.target.closest("#play-btn")) {
+      clearAutoplayFallback();
+      return;
+    }
+    if (!audio.src || (!audio.paused && !audio.ended)) {
+      clearAutoplayFallback();
+      return;
+    }
+    if (audio.ended) {
+      audio.currentTime = 0;
+    }
+    const playPromise = audio.play();
+    if (playPromise && typeof playPromise.then === "function") {
+      playPromise.then(
+        function () {
+          clearAutoplayFallback();
+        },
+        function () {
+          // Keep fallback active if browser still rejects playback (e.g., non-activating key)
+        }
+      );
+    } else {
+      clearAutoplayFallback();
+    }
+  }
+
+  function installAutoplayFallback() {
+    if (!audio.src) {
+      clearAutoplayFallback();
+      return;
+    }
+    soundHint.hidden = false;
+    playBtn.classList.add("needs-interaction");
+    if (!unlockListenersActive) {
+      document.addEventListener("click", handleUnlockGesture, true);
+      document.addEventListener("touchend", handleUnlockGesture, true);
+      document.addEventListener("keydown", handleUnlockGesture, true);
+      unlockListenersActive = true;
+    }
+  }
+
+  function attemptAutoplay() {
+    if (!audio.src) {
+      clearAutoplayFallback();
+      return;
+    }
+    if (audio.ended) {
+      audio.currentTime = 0;
+    }
+    const playPromise = audio.play();
+    if (playPromise && typeof playPromise.then === "function") {
+      playPromise.then(
+        function () {
+          clearAutoplayFallback();
+        },
+        function () {
+          installAutoplayFallback();
+        }
+      );
+    } else {
+      clearAutoplayFallback();
+    }
+  }
+
   playBtn.addEventListener("click", function () {
-    if (!audio.getAttribute("src")) return;
+    if (!audio.src) return;
     if (audio.paused || audio.ended) {
+      clearAutoplayFallback();
       if (audio.ended) {
         audio.currentTime = 0;
       }
@@ -524,6 +603,7 @@
   });
 
   audio.addEventListener("play", function () {
+    clearAutoplayFallback();
     updatePlayIcons(true);
   });
 
@@ -577,6 +657,10 @@
 
   replayBtn.addEventListener("click", function () {
     playRevealSequence();
+    if (audio.src) {
+      audio.currentTime = 0;
+      attemptAutoplay();
+    }
   });
 
   // Wheel zoom (desktop)
@@ -604,7 +688,11 @@
   }
 
   viewport.addEventListener("pointerdown", function (e) {
-    if (e.target.closest(".view-controls") || e.target.closest(".countdown-overlay")) {
+    if (
+      e.target.closest(".view-controls") ||
+      e.target.closest(".countdown-overlay") ||
+      e.target.closest(".sound-hint")
+    ) {
       return;
     }
     if (e.pointerType === "mouse" && e.button !== 0) return;
@@ -763,6 +851,7 @@
     clearIntroTimers();
     stopCameraAnimation();
     stopCountdown();
+    clearAutoplayFallback();
     introActive = false;
     newestLayerEl = null;
 
@@ -840,10 +929,14 @@
 
     if (currentState.mode === "day" && newestLayerEl) {
       playRevealSequence();
+      attemptAutoplay();
     } else {
       camera = fitCamera();
       applyCamera();
       stage.classList.add("is-ready");
+      if (currentState.mode === "complete") {
+        attemptAutoplay();
+      }
     }
   }
 
