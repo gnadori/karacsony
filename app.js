@@ -19,7 +19,6 @@
   const stage = document.getElementById("stage");
   const baseImg = document.getElementById("base-img");
   const layersContainer = document.getElementById("layers-container");
-  const dayLabel = document.getElementById("day-label");
   const countdownOverlay = document.getElementById("countdown-overlay");
   const cdDays = document.getElementById("cd-days");
   const cdHours = document.getElementById("cd-hours");
@@ -868,15 +867,12 @@
 
     // Configure UI for current mode
     if (currentState.mode === "countdown") {
-      dayLabel.hidden = true;
       countdownOverlay.hidden = false;
       playerBar.hidden = true;
       replayBtn.hidden = true;
       audio.removeAttribute("src");
       startCountdown(currentState.targetDate, currentState.forced);
     } else if (currentState.mode === "day") {
-      dayLabel.textContent = "Karácsony " + currentState.day + ". napja";
-      dayLabel.hidden = false;
       countdownOverlay.hidden = true;
       playerBar.hidden = false;
       replayBtn.hidden = false;
@@ -885,8 +881,6 @@
       audio.load();
       updateSeekVisual();
     } else {
-      dayLabel.textContent = "Karácsony tizenkét napja";
-      dayLabel.hidden = false;
       countdownOverlay.hidden = true;
       playerBar.hidden = false;
       replayBtn.hidden = true;
